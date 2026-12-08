@@ -9,7 +9,6 @@ Arduino Uno üzerinden toplanan masa ve odak verilerini seri haberleşme ile oku
 - **Hedef Süre Ayarı:** Potansiyometre üzerinden 15–90 dakika arası odak süresi belirleme (`desk_target_minutes`).
 - **Bağlantı Kopması Algılama:** `exporter.py` üzerindeki `/status` ucu ve 3 saniyelik veri zaman aşımı kontrolü sayesinde Arduino USB bağlantısı kesildiğinde arayüzde anlık uyarı gösterimi.
 - **Simülasyon (Mock) Modu:** Fiziksel donanım bağlı değilken `--mock` bayrağıyla test verisi üretebilme.
-- **Sinyal Stabilizasyonu:** Analog okumalarda ADC kanal geçişinden kaynaklanan parazitleri azaltmak için ön okuma (*dummy read*) ve çoklu örnek ortalaması.
 
 ## Donanım Bileşenleri ve Pin Bağlantıları
 
