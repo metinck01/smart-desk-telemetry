@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Desk Telemetry</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #1f2a3d;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      min-height: 100vh;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--amber);
+    }
+    .dot.online { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .dot.stale { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+    .dot.offline { background: var(--red); }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .card.active-green { border-color: rgba(34, 197, 94, 0.55); background: linear-gradient(180deg, rgba(34,197,94,0.08), var(--card)); }
+    .card.active-purple { border-color: rgba(168, 85, 247, 0.55); background: linear-gradient(180deg, rgba(168,85,247,0.08), var(--card)); }
+    .label {
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+    }
+    .value {
+      font-size: 2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .unit { font-size: 1rem; color: var(--muted); font-weight: 500; }
+    .pill {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+    }
+    .pill.on { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .pill.focus { background: rgba(168, 85, 247, 0.18); color: var(--purple); }
+    .chart-wrap { position: relative; height: 170px; margin-top: 14px; }
+    .error-box {
+      display: none;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      font-size: 0.9rem;
+    }
+    .warn-box {
+      display: none;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Smart Desk Telemetry</h1>
+        <div class="subtitle">Canlı Sensör & Odak Takip Paneli</div>
+      </div>
+      <div class="status-badge">
+        <span id="connDot" class="dot"></span>
+        <span id="connText">Bağlanıyor...</span>
+      </div>
+    </header>
+
+    <div id="errorBox" class="error-box"></div>
+    <div id="warnBox" class="warn-box"></div>
+
+    <div class="grid-4">
+      <div id="cardPresent" class="card">
+        <div class="label">Masada Varlık</div>
+        <div class="value" id="valPresent">—</div>
+        <span id="pillPresent" class="pill">Bekleniyor</span>
+      </div>
+
+      <div id="cardSession" class="card">
+        <div class="label">Odak Oturumu</div>
+        <div class="value" id="valSession">—</div>
+        <span id="pillSession" class="pill">Buton 1 (D2)</span>
+      </div>
+
+      <div id="cardFocus" class="card">
+        <div class="label">Odak Modu</div>
+        <div class="value" id="valFocus">—</div>
+        <span id="pillFocus" class="pill">Buton 2 (D3)</span>
+      </div>
+
+      <div class="card">
+        <div class="label">Hedef Süre</div>
+        <div class="value"><span id="valTarget">—</span><span class="unit">dk</span></div>
+        <span class="pill">Potansiyometre</span>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="label">Mesafe (HC-SR04)</div>
+        <div class="value"><span id="valDist">—</span><span class="unit">cm</span></div>
+        <div class="chart-wrap"><canvas id="chartDist"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Oda Sıcaklığı (LM35)</div>
+        <div class="value"><span id="valTemp">—</span><span class="unit">°C</span></div>
+        <div class="chart-wrap"><canvas id="chartTemp"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="label">Ortam Işığı (LDR)</div>
+        <div class="value"><span id="valLight">—</span><span class="unit">/ 1023</span></div>
+        <div class="chart-wrap"><canvas id="chartLight"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_URL = window.location.origin.startsWith("http")
+      ? window.location.origin
+      : "http://localhost:8000";
+    const METRICS_URL = `${BASE_URL}/metrics`;
+    const STATUS_URL = `${BASE_URL}/status`;
+    const MAX_POINTS = 30;
+
+    function makeChart(canvasId, color, minVal = null, maxVal = null) {
+      return new Chart(document.getElementById(canvasId), {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [{
+            data: [],
+            borderColor: color,
+            backgroundColor: color + "22",
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.35,
+            pointRadius: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { display: false },
+            y: {
+              min: minVal,
+              max: maxVal,
+              grid: { color: "#1f2a3d" },
+              ticks: { color: "#8b9bb4", font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    const chartDist = makeChart("chartDist", "#3b82f6", 0, null);
+    const chartTemp = makeChart("chartTemp", "#f59e0b", null, null);
+    const chartLight = makeChart("chartLight", "#22c55e", 0, 1023);
+
+    function pushPoint(chart, label, val) {
+      chart.data.labels.push(label);
+      chart.data.datasets[0].data.push(val);
+      if (chart.data.labels.length > MAX_POINTS) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+      }
+      chart.update();
+    }
+
+    function parsePrometheus(text) {
+      const result = {};
+      for (const line of text.split("\n")) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) continue;
+        const parts = trimmed.split(/\s+/);
+        if (parts.length >= 2) {
+          const name = parts[0].split("{")[0];
+          const val = parseFloat(parts[1]);
+          if (!Number.isNaN(val)) result[name] = val;
+        }
+      }
+      return result;
+    }
+
+    async function poll() {
+      const dot = document.getElementById("connDot");
+      const connText = document.getElementById("connText");
+      const errorBox = document.getElementById("errorBox");
+      const warnBox = document.getElementById("warnBox");
+
+      try {
+        const [metricsRes, statusRes] = await Promise.all([
+          fetch(METRICS_URL, { cache: "no-store" }),
+          fetch(STATUS_URL, { cache: "no-store" })
+        ]);
+        if (!metricsRes.ok) throw new Error("HTTP " + metricsRes.status);
+        const text = await metricsRes.text();
+        const m = parsePrometheus(text);
+
+        let status = { connected: true, stale: false, seconds_since_update: 0 };
+        if (statusRes.ok) {
+          status = await statusRes.json();
+        }
+
+        errorBox.style.display = "none";
+
+        if (status.stale || !status.connected) {
+          dot.className = "dot stale";
+          connText.textContent = "Arduino Bağlantısı Koptu";
+          const ageText = status.seconds_since_update !== null && status.seconds_since_update !== undefined
+            ? ` (${status.seconds_since_update} sn önce)`
+            : "";
+          warnBox.style.display = "block";
+          warnBox.textContent = `Arduino'dan veri akışı durdu${ageText}. USB kablosunu ve seri portu kontrol edin; son değerler ekranda tutuluyor.`;
+        } else {
+          dot.className = "dot online";
+          connText.textContent = "Canlı Veri • 8000";
+          warnBox.style.display = "none";
+        }
+
+        const present = m.desk_user_present === 1;
+        document.getElementById("valPresent").textContent = present ? "MASADA" : "YOK";
+        document.getElementById("cardPresent").className = "card" + (present ? " active-green" : "");
+        const pillPresent = document.getElementById("pillPresent");
+        pillPresent.textContent = present ? "Kullanıcı Algılandı" : "Masa Boş";
+        pillPresent.className = "pill" + (present ? " on" : "");
+
+        const session = m.desk_session_active === 1;
+        document.getElementById("valSession").textContent = session ? "AKTİF" : "PASİF";
+        document.getElementById("cardSession").className = "card" + (session ? " active-green" : "");
+        const pillSession = document.getElementById("pillSession");
+        pillSession.textContent = session ? "Oturum Devam Ediyor" : "Beklemede";
+        pillSession.className = "pill" + (session ? " on" : "");
+
+        const focus = m.desk_focus_mode === 1;
+        document.getElementById("valFocus").textContent = focus ? "AÇIK" : "KAPALI";
+        document.getElementById("cardFocus").className = "card" + (focus ? " active-purple" : "");
+        const pillFocus = document.getElementById("pillFocus");
+        pillFocus.textContent = focus ? "Derin Odak Aktif" : "Normal Mod";
+        pillFocus.className = "pill" + (focus ? " focus" : "");
+
+        if (m.desk_target_minutes !== undefined) {
+          document.getElementById("valTarget").textContent = Math.round(m.desk_target_minutes);
+        }
+
+        const now = new Date().toLocaleTimeString("tr-TR");
+        if (m.desk_distance_cm !== undefined) {
+          document.getElementById("valDist").textContent = m.desk_distance_cm.toFixed(1);
+          pushPoint(chartDist, now, m.desk_distance_cm);
+        }
+        if (m.desk_room_temp_c !== undefined) {
+          document.getElementById("valTemp").textContent = m.desk_room_temp_c.toFixed(1);
+          pushPoint(chartTemp, now, m.desk_room_temp_c);
+        }
+        if (m.desk_ambient_light !== undefined) {
+          document.getElementById("valLight").textContent = Math.round(m.desk_ambient_light);
+          pushPoint(chartLight, now, m.desk_ambient_light);
+        }
+      } catch (err) {
+        dot.className = "dot offline";
+        connText.textContent = "Bağlantı Hatası";
+        warnBox.style.display = "none";
+        errorBox.style.display = "block";
+        errorBox.textContent = "8000 portundan veri okunamadı (" + err.message + "). CORS veya exporter kontrolü gerekebilir.";
+      }
+    }
+
+    poll();
+    setInterval(poll, 1000);
+  </script>
+</body>
+</html>

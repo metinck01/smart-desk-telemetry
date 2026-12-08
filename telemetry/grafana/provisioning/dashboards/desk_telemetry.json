@@ -1,0 +1,65 @@
+{
+  "title": "Smart Desk Telemetry",
+  "uid": "smart-desk-telemetry-v1",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "User Present (1=Yes, 0=No)",
+      "type": "stat",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "desk_user_present", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Session Active",
+      "type": "stat",
+      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 0 },
+      "targets": [
+        { "expr": "desk_session_active", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Focus Mode",
+      "type": "stat",
+      "gridPos": { "h": 5, "w": 4, "x": 8, "y": 0 },
+      "targets": [
+        { "expr": "desk_focus_mode", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Target Focus (min)",
+      "type": "gauge",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "desk_target_minutes", "refId": "A" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Room Temperature (°C)",
+      "type": "gauge",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "expr": "desk_room_temp_c", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Distance (cm) & Ambient Light",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 5 },
+      "targets": [
+        { "expr": "desk_distance_cm", "legendFormat": "Distance (cm)", "refId": "A" },
+        { "expr": "desk_ambient_light", "legendFormat": "Ambient Light (0-1023)", "refId": "B" }
+      ]
+    }
+  ]
+}
